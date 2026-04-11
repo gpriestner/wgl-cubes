@@ -250,7 +250,7 @@ class Shape {
 
         gl.uniformMatrix4fv(matWorldUniform, false, this.matWorld);
         gl.bindVertexArray(this.vao);
-        gl.drawElements(gl.TRIANGLES, this.numIndices, gl.UNSIGNED_SHORT, 0);
+        gl.drawElements(gl.TRIANGLES, this.numIndices, gl.UNSIGNED_INT, 0);
         gl.bindVertexArray(null);
     }
 }
