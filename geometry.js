@@ -328,7 +328,7 @@ export function generatePlaneIndices(divisions = 10) {
         indices.push(sw, se, ne); // Triangle 2
     }
     console.assert(indices.length === tiles * 6, `Expected ${tiles * 6} indices but got ${indices.length}`);
-    return new Uint16Array(indices);
+    return new Uint32Array(indices);
 }
 // Plane geometry of a check board -10 to 10 in X and Z with grey and dark grey squares
 export function generateCheckBoardPlane() {
