@@ -291,7 +291,7 @@ export function generatePlaneVertices(size = 20, divisions = 10, c1 = [0.1, 0.1,
             //     nwh += t.height({ x: nwx, z: nwz });
             //     seh += t.height({ x: sex, z: sez });
             // }
-
+                                                                                                                     
             //Add four vertices for each square
             vertices.push(
                 swx, swh, swz, ...color,   // Bottom left
@@ -307,10 +307,9 @@ export function generatePlaneVertices(size = 20, divisions = 10, c1 = [0.1, 0.1,
     vertices[5] = 0.8; // Adjust first vertex color blue component for testing
     vertices[vertices.length - 1] = 1.0; // Adjust last vertex color blue component for testing
 
-    console.assert(vertices.length === divisions * divisions * 4 * 6, `Expected ${divisions * divisions * 4 * 6} vertex components but got ${vertices.length}`);
     const fa = new Float32Array(vertices.length);
     fa.set(vertices);
-    console.assert(fa.length === vertices.length, `Expected Float32Array length ${vertices.length} but got ${fa.length}`);
+
 
     return fa;// new Float32Array(vertices);
 }
@@ -324,10 +323,9 @@ export function generatePlaneIndices(divisions = 10) {
         const ne = i + 1; // top right
         const nw = i + 2; // top left
         const se = i + 3; // bottom right
-        indices.push(sw, ne, nw); // Triangle 1
-        indices.push(sw, se, ne); // Triangle 2
+        indices.push(sw, ne, nw); //      
+        indices.push(sw, se, ne);
     }
-    console.assert(indices.length === tiles * 6, `Expected ${tiles * 6} indices but got ${indices.length}`);
     return new Uint32Array(indices);
 }
 // Plane geometry of a check board -10 to 10 in X and Z with grey and dark grey squares

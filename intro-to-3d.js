@@ -250,7 +250,7 @@ class Shape {
 
         gl.uniformMatrix4fv(matWorldUniform, false, this.matWorld);
         gl.bindVertexArray(this.vao);
-        gl.drawElements(gl.TRIANGLES, this.numIndices, gl.UNSIGNED_INT, 0);
+        gl.drawElements(gl.TRIANGLES, this.numIndices, gl.UNSIGNED_INT, 0); 
         gl.bindVertexArray(null);
     }
 }
@@ -272,8 +272,8 @@ function introTo3DDemo() {
     // const tableIndices = createStaticIndexBuffer(gl, TABLE_INDICES);
 
 
-    const size = 20; // plane size
-    const divisions = 130; // number of subdivisions (higher = more vertices)
+    const size = 200; // plane size                                     
+    const divisions = 1000; // number of subdivisions (higher = more vertices)
     const pv = generatePlaneVertices(size, divisions);
     const pi = generatePlaneIndices(divisions);
 
@@ -283,7 +283,7 @@ function introTo3DDemo() {
 
     const tableVertices = createStaticVertexBuffer(gl, pv);
     const tableIndices = createStaticIndexBuffer(gl, pi);
-
+                                                                                                                                                           
     if (!cubeVertices || !cubeIndices || !tableVertices || !tableIndices) {
         console.error("Failed to create one of more buffer(s)");
         return;
