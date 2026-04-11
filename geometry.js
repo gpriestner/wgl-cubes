@@ -122,7 +122,7 @@ export const TABLE_VERTICES_3x3 = new Float32Array([
     // northwest square
     -10, 0, -3.33, c1, c1, c1,      // 00
     -3.3, 0, -10, c1, c1, c1,        // 01
-    -10, 0, -10, c1, c1 , c1,        // 02
+    -10, 0, -10, c1, c1, c1,        // 02
     -3.33, 0, -3.33, c1, c1, c1,    // 03
 
     // north square
@@ -217,15 +217,51 @@ export function generatePlane(size = 20, divisions = 10, color1 = [0.8, 0.8, 0.8
             const isEvenSquare = (i + j) % 2 === 0;
             const color = isEvenSquare ? color1 : color2;
             triangles.push(topLeft, bottomLeft, topRight, ...color);
-            triangles.push(topRight, bottomLeft, bottomRight, ...color);   
+            triangles.push(topRight, bottomLeft, bottomRight, ...color);
         }
     }
 
     return new Float32Array(triangles);
 }
 
+class Terrain {
+    constructor(x, y, z, r) {
+        this.position = { x, y, z };
+        this.radius = r;
+    }
+    height(p) {
+        const horzDist = Math.hypot(this.position.x - p.x ?? p[0], this.position.z - p.z ?? p[2]);
+        if (horzDist > this.radius) return 0;
+        const t = horzDist / this.radius;
+        const h = this.smootherstep(this.position, { x: p[0], y: 0, z: p[2] }, t).y;
+        //const h = this.lerp(this.position, { x: p[0], y: 0, z: p[2] }, t).y;
+        return h;
+    }
+    lerp(a, b, t) {
+        return {
+            x: a.x + (b.x - a.x) * t,
+            y: a.y + (b.y - a.y) * t,
+            z: a.z + (b.z - a.z) * t,
+        };
+    }
+    smoothstep(a, b, t) {
+        const tt = t * t * (3 - 2 * t);
+        return this.lerp(a, b, tt);
+    }
+    smootherstep(a, b, t) {
+        const tt = t * t * t * (t * (t * 6 - 15) + 10);
+        return this.lerp(a, b, tt);
+    }
+}
+
 export function generatePlaneVertices(size = 20, divisions = 10, c1 = [0.1, 0.1, 0.1], c2 = [0.3, 0.3, 0.3]) {
     const vertices = [];
+    const terrain = [];
+    const tp1 = new Terrain(-5, 7, -5, 8);
+    const tp2 = new Terrain(5, -5, -5, 5);
+    terrain.push(tp1);
+    terrain.push(tp2);
+
     const step = size / divisions;
     const start = -size / 2;
     // const squares = divisions * divisions;
@@ -245,28 +281,53 @@ export function generatePlaneVertices(size = 20, divisions = 10, c1 = [0.1, 0.1,
 
             const isEvenSquare = (col + row) % 2 === 0;
             const color = isEvenSquare ? c1 : c2;
+            const c = isEvenSquare ? 0.1 : 0.3;
 
-            // Add four vertices for each square
+            let swh = 0; let neh = 0; let nwh = 0; let seh = 0;
+
+            // for (const t of terrain) {
+            //     swh += t.height({ x: swx, z: swz });
+            //     neh += t.height({ x: nex, z: nez });
+            //     nwh += t.height({ x: nwx, z: nwz });
+            //     seh += t.height({ x: sex, z: sez });
+            // }
+
+            //Add four vertices for each square
             vertices.push(
-                swx, 0, swz, ...color,   // Bottom left
-                nex, 0, nez, ...color,   // Top right
-                nwx, 0, nwz, ...color,   // Top left
-                sex, 0, sez, ...color,   // Bottom right
+                swx, swh, swz, ...color,   // Bottom left
+                nex, neh, nez, ...color,   // Top right
+                nwx, nwh, nwz, ...color,   // Top left
+                sex, seh, sez, ...color,   // Bottom right
             );
+
         }
     }
     vertices[3] = 0.8; // Adjust first vertex color red component for testing
     vertices[4] = 0.8; // Adjust first vertex color green component for testing
     vertices[5] = 0.8; // Adjust first vertex color blue component for testing
-    return new Float32Array(vertices);
+    vertices[vertices.length - 1] = 1.0; // Adjust last vertex color blue component for testing
+
+    console.assert(vertices.length === divisions * divisions * 4 * 6, `Expected ${divisions * divisions * 4 * 6} vertex components but got ${vertices.length}`);
+    const fa = new Float32Array(vertices.length);
+    fa.set(vertices);
+    console.assert(fa.length === vertices.length, `Expected Float32Array length ${vertices.length} but got ${fa.length}`);
+
+    return fa;// new Float32Array(vertices);
 }
 export function generatePlaneIndices(divisions = 10) {
     const indices = [];
-    const squares = divisions * divisions;
-    for (let square = 0; square < squares; square++) {
-        const i = square * 4;
-        indices.push(i, i + 1, i + 2, i, i + 3, i + 1);
+    const pointsPerQuad = 4; // number of verticies pushed for each tile in generatePlaneVertices
+    const tiles = divisions * divisions; // assumes a square plane with equal divisions in x and z
+    for (let t = 0; t < tiles; t++) {
+        const i = t * pointsPerQuad;
+        const sw = i; // bottom left
+        const ne = i + 1; // top right
+        const nw = i + 2; // top left
+        const se = i + 3; // bottom right
+        indices.push(sw, ne, nw); // Triangle 1
+        indices.push(sw, se, ne); // Triangle 2
     }
+    console.assert(indices.length === tiles * 6, `Expected ${tiles * 6} indices but got ${indices.length}`);
     return new Uint16Array(indices);
 }
 // Plane geometry of a check board -10 to 10 in X and Z with grey and dark grey squares
@@ -324,13 +385,13 @@ export function create3dPosColorInterleavedVao(gl /* WebGL2RenderingContext */, 
 
     gl.bindVertexArray(vao);
 
-    gl.enableVertexAttribArray(posAttrib);
-    gl.enableVertexAttribArray(colorAttrib);
 
     // Interleaved format: XYZ RGB (6 floats per vertex = 24 bytes)
     gl.bindBuffer(gl.ARRAY_BUFFER, vertexBuffer);
     gl.vertexAttribPointer(posAttrib, 3, gl.FLOAT, false, 6 * Float32Array.BYTES_PER_ELEMENT, 0);
+    gl.enableVertexAttribArray(posAttrib);
     gl.vertexAttribPointer(colorAttrib, 3, gl.FLOAT, false, 6 * Float32Array.BYTES_PER_ELEMENT, 3 * Float32Array.BYTES_PER_ELEMENT);
+    gl.enableVertexAttribArray(colorAttrib);
     gl.bindBuffer(gl.ARRAY_BUFFER, null); // clear the binding
 
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);

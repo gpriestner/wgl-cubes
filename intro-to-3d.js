@@ -5,7 +5,7 @@ const glCanvas = document.getElementById("glCanvas");
 const X = 0, Y = 1, Z = 2;
 let cameraX = 0;
 let cameraY = 3;
-let cameraZ = 5;
+let cameraZ = 10;
 let cameraHeading = 0;
 let cameraPitch = 0;
 let heading = 0;
@@ -82,7 +82,7 @@ function rotatePointAroundAxis(point, axis, angle) {
     };
     return [r.x, r.y, r.z];
 }
-normalizeInPlace(forward);
+//normalizeInPlace(forward);
 // addEventListener("keydown", (event) => {
 //     const moveSpeed = 0.2;
 //     if (event.key === "w") {
@@ -147,47 +147,51 @@ class Key {
     static get TiltUp() { return !!Key.keys.ArrowUp }
     static get TiltDown() { return !!Key.keys.ArrowDown }
 }
-addEventListener("wheel", (event) => {
-    cameraPos[Y] += event.deltaY * 0.003;
-    cameraPos[Y] = Math.min(Math.max(0.1, cameraPos[Y]), 20);
+Math.clamp = (val, min, max) => Math.min(Math.max(val, min), max);
+/*
+glCanvas.addEventListener("click", () => {
+    if (document.pointerLockElement === glCanvas)
+        document.exitPointerLock();
+    else
+        glCanvas.requestPointerLock();
 });
-// addEventListener("mousedown", (event) => {
-//     console.log(event);
-// });
-if (glCanvas) {
-    glCanvas.addEventListener("click", () => {
-        //console.log("Requesting pointer lock");
-        if (typeof glCanvas.requestPointerLock === "function") {
-            glCanvas.requestPointerLock();
-        } else {
-            console.warn("Pointer Lock API not available in this browser");
-        }
-    });
-} else {
-    console.warn("glCanvas not found when setting up pointer lock. Make sure the script runs after the DOM or wrap setup in DOMContentLoaded.");
-}
-
-// Listen for pointer lock changes/errors on document (not the element)
 document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement === glCanvas) {
-        console.log("Pointer locked");
         glCanvas.addEventListener("mousemove", onMouseMove);
     } else {
-        console.log("Pointer unlocked");
         glCanvas.removeEventListener("mousemove", onMouseMove);
     }
 });
-
-document.addEventListener("pointerlockerror", (e) => {
-    console.error("Pointer lock failed:", e);
-});
-
 function onMouseMove(event) {
-    //console.log(`Mouse moved: ${event.movementX}, ${event.movementY}`);
-    const turnSpeed = 0.002;
+    const turnSpeed = 0.001;
     heading += event.movementX * turnSpeed;
     elevation -= event.movementY * turnSpeed;
-    elevation = Math.min(Math.max(elevation, -Math.PI / 2 + 0.01), Math.PI / 2 - 0.01);
+    elevation = Math.clamp(elevation, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
+}
+*/
+class Nav {    
+    static heading = 0;
+    static elevation = 0
+    static {
+        document.addEventListener("pointerlockchange", () => {
+            if (document.pointerLockElement === glCanvas) glCanvas.addEventListener("mousemove", Nav.update);
+            else glCanvas.removeEventListener("mousemove", Nav.update);
+        });
+        glCanvas.addEventListener("click", () => {
+            if (document.pointerLockElement === glCanvas) document.exitPointerLock();
+            else glCanvas.requestPointerLock();
+        });
+        glCanvas.addEventListener("wheel", (event) => {
+            cameraPos[Y] -= event.deltaY * 0.003 * (Key.Shift * 5 + 1);
+            cameraPos[Y] = Math.clamp(cameraPos[Y], 0.1, 80);
+        });
+    }
+    static update(e) {
+        const turnSpeed = 0.001;
+        Nav.heading += e.movementX * turnSpeed;
+        Nav.elevation -= e.movementY * turnSpeed;
+        Nav.elevation = Math.clamp(Nav.elevation, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
+    }
 }
 
 const vertexShaderSourceCode = `#version 300 es
@@ -228,7 +232,7 @@ class Shape {
         this.matWorld = mat4.create();
         this.scaleVec = vec3.create();
         this.rotation = quat.create();
-        this.rotationSpeed = glMatrix.toRadian(Math.PI * 10); // radians per second
+        this.rotationSpeed = glMatrix.toRadian(Math.PI * 10) * Math.random() * 5; // radians per second
     }
     update(dt) {
         // optional update logic
@@ -267,8 +271,11 @@ function introTo3DDemo() {
     // const tableVertices = createStaticVertexBuffer(gl, TABLE_VERTICES);
     // const tableIndices = createStaticIndexBuffer(gl, TABLE_INDICES);
 
-    const pv = generatePlaneVertices(180, 60);
-    const pi = generatePlaneIndices(60);
+
+    const size = 20; // plane size
+    const divisions = 130; // number of subdivisions (higher = more vertices)
+    const pv = generatePlaneVertices(size, divisions);
+    const pi = generatePlaneIndices(divisions);
 
 
     // const tableVertices = createStaticVertexBuffer(gl, TABLE_VERTICES_3x3);
@@ -308,21 +315,23 @@ function introTo3DDemo() {
     }
 
     const UP_VECTOR = vec3.fromValues(0, 1, 0);
+    const RIGHT_VECTOR = vec3.fromValues(1, 0, 0);
+    const FORWARD_VECTOR = vec3.fromValues(0, 0, -1);
     const plain = new Shape(vec3.fromValues(0, 0, 0), 1, UP_VECTOR, 0, tableVao, pi.length); // ground plane
     const shapes = [
-        new Shape(vec3.fromValues(0, 0.4, 0), 0.4, UP_VECTOR, 0, cubeVao, CUBE_INDICES.length), // cube 1
-        new Shape(vec3.fromValues(2, 0.2, 1), 0.2, UP_VECTOR, glMatrix.toRadian(20), cubeVao, CUBE_INDICES.length), // cube 2
-        new Shape(vec3.fromValues(1, 0.1, -1), 0.1, UP_VECTOR, glMatrix.toRadian(40), cubeVao, CUBE_INDICES.length), // cube 3
-        new Shape(vec3.fromValues(-1.0, 0.15, 1.0), 0.15, UP_VECTOR, glMatrix.toRadian(60), cubeVao, CUBE_INDICES.length), // cube 4 
-        new Shape(vec3.fromValues(0, 9.2, 5.0), 0.2, UP_VECTOR, glMatrix.toRadian(80), cubeVao, CUBE_INDICES.length) // cube 5
+        //new Shape(vec3.fromValues(0, 0.4, 0), 0.4, UP_VECTOR, 0, cubeVao, CUBE_INDICES.length), // cube 1
+        // new Shape(vec3.fromValues(2, 0.2, 1), 0.2, RIGHT_VECTOR, glMatrix.toRadian(20), cubeVao, CUBE_INDICES.length), // cube 2
+        // new Shape(vec3.fromValues(1, 0.1, -1), 0.1, FORWARD_VECTOR, glMatrix.toRadian(40), cubeVao, CUBE_INDICES.length), // cube 3
+        // new Shape(vec3.fromValues(-1.0, 0.15, 1.0), 0.15, UP_VECTOR, glMatrix.toRadian(60), cubeVao, CUBE_INDICES.length), // cube 4 
+        // new Shape(vec3.fromValues(0, 9.2, 5.0), 0.2, UP_VECTOR, glMatrix.toRadian(80), cubeVao, CUBE_INDICES.length) // cube 5
     ];
 
-    for (let i = 0; i < 50; i++) {
-        const xp = (Math.random() - 0.5) * 50;
-        const yp = Math.random() * 15 + 1;
-        const zp = (Math.random() - 0.5) * 50;
-        shapes.push(new Shape(vec3.fromValues(xp, yp, zp), Math.random(), UP_VECTOR, Math.random() * Math.PI * 2, cubeVao, CUBE_INDICES.length));
-    }
+    // for (let i = 0; i < 50; i++) {
+    //     const xp = (Math.random() - 0.5) * 50;
+    //     const yp = Math.random() * 15 + 1;
+    //     const zp = (Math.random() - 0.5) * 50;
+    //     shapes.push(new Shape(vec3.fromValues(xp, yp, zp), Math.random(), UP_VECTOR, Math.random() * Math.PI * 2, cubeVao, CUBE_INDICES.length));
+    // }
     const matView = mat4.create();
     const matProj = mat4.create();
     const matViewProj = mat4.create();
@@ -402,15 +411,14 @@ function introTo3DDemo() {
         let moveSpeed = dt * 4;
         if (Key.Shift) moveSpeed *= 4;
         if (Key.Alt) moveSpeed /= 4;
-        if (Key.TurnLeft) heading -= moveSpeed;
-        if (Key.TurnRight) heading += moveSpeed;
-        if (Key.TiltUp && elevation + moveSpeed < Math.PI / 2) elevation += moveSpeed;
-        if (Key.TiltDown && elevation - moveSpeed > -Math.PI / 2) elevation -= moveSpeed;
+        if (Key.TurnLeft) Nav.heading -= moveSpeed;
+        if (Key.TurnRight) Nav.heading += moveSpeed;
+        if (Key.TiltUp && Nav.elevation + moveSpeed < Math.PI / 2) Nav.elevation += moveSpeed;
+        if (Key.TiltDown && Nav.elevation - moveSpeed > -Math.PI / 2) Nav.elevation -= moveSpeed;
 
-        const lookAt = rotateY(FORWARD, heading);
-        const rightVec = rotateY(RIGHT, heading);
-        const elevatedLookAt = rotatePointAroundAxis(lookAt, rightVec, elevation);
-
+        const lookAt = rotateY(FORWARD, Nav.heading);
+        const rightVec = rotateY(RIGHT, Nav.heading);
+        const elevatedLookAt = rotatePointAroundAxis(lookAt, rightVec, Nav.elevation);
         if (Key.Forward) addVectorsInPlace(cameraPos, elevatedLookAt.map(v => v * moveSpeed));
         if (Key.Backward) addVectorsInPlace(cameraPos, elevatedLookAt.map(v => -v * moveSpeed));
         if (Key.StrafeLeft) addVectorsInPlace(cameraPos, rightVec.map(v => -v * moveSpeed));
@@ -432,8 +440,8 @@ function introTo3DDemo() {
         mat4.multiply(matViewProj, matProj, matView);
 
 
-        canvas.width = canvas.clientWidth * window.devicePixelRatio;
-        canvas.height = canvas.clientHeight * window.devicePixelRatio;
+        // canvas.width = canvas.clientWidth * window.devicePixelRatio;
+        // canvas.height = canvas.clientHeight * window.devicePixelRatio;
 
         gl.clearColor(0.02, 0.02, 0.02, 1.0);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
